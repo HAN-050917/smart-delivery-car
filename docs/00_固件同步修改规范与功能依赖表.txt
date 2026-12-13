@@ -1,0 +1,175 @@
+================================================================================
+  SECE 第九届电子设计大赛 B 题《智能送货小车》
+  五题分目录调试工程 —— 固件同步修改规范与功能复用依赖表（强制遵守！）
+================================================================================
+建立时间：2026-12-10
+适用范围：所有开发者及全部 AI 助手（Antigravity / DeepSeek / WorkBuddy 等）
+
+--------------------------------------------------------------------------------
+一、核心铁律（修改任意一题固件前必须先读！）
+--------------------------------------------------------------------------------
+1. 【统一性原则 / Single Source of Truth】
+   五个分题调试文件夹（01~05）与主工程（B题实际比赛工程）共用同一套完整代码基线。
+   除各分题文件夹下的以下两处配置外，其余所有源码（Hardware\*、User\main.c、
+   User\stm32f10x_*.c/.h、System\*、OpenMV\main.py）必须保持 100% 字节级一致：
+     (a) User\TaskConfig.h —— 仅定义本题上电默认科目 COMP_DEFAULT_TASK_ID（1~5）
+         及第二题专用诊断开关 APP_MODE_TASK2_TEST（0/1）；
+     (b) Project.uvprojx 中的 <OutputName> —— 仅区分本题输出的 .hex 文件名。
+
+2. 【跨题强制同步原则】
+   在调试并修改任意一个题目的固件、底层驱动、控制参数或 OpenMV 视觉脚本时：
+   >>> 只要修改涉及其他题目也具备/复用的功能模块，必须立即同步修改：
+       ① 主工程：c:\Users\p\Desktop\电赛资料\B题实际比赛工程\
+       ② 所有涉及该功能的其他题目文件夹（推荐全部 5 个文件夹保持公共源码完全一致）
+       ③ 重新编译所有受影响题目的 .hex 固件，并同步更新至各分题文件夹的 固件\ 目录
+          与 agent工作记录\Antigravity\固件\ 对应分题目录！
+   >>> 严禁只改某一个题目的代码而不回写同步，避免出现“第三题修好了 Y 叉但第四、五题
+       还是旧逻辑”或“第二题升级了视觉协议但第三、四、五题无法通信”的分叉事故！
+
+3. 【编译防串题原则】
+   历史上曾出现因共享单个 Competition.h 修改 COMP_DEFAULT_TASK 导致“第三题固件实际
+   上电默认进入第四题”的事故。拆分五个文件夹后，禁止直接修改 Competition.h 里的默认
+   题目宏；各题默认启动科目严格由各自文件夹内的 User\TaskConfig.h 独立控制。
+
+--------------------------------------------------------------------------------
+二、五个题目定义与目录总览（严格对标《智能送货小车（B题）.pdf》）
+--------------------------------------------------------------------------------
+主工程（统一源码源头）：
+  c:\Users\p\Desktop\电赛资料\B题实际比赛工程\
+
+分题调试工程目录（c:\Users\p\Desktop\电赛资料\B题分题调试工程\）：
+  [T1] 01_第一题_基本1_S到E区循迹停车\
+       - 赛题：基本要求(1) — S 出发沿黑线自动循迹至 E 停车区完全停止并声/光提示（<=45s）
+       - 默认科目：COMP_DEFAULT_TASK_ID = 1 (COMP_TASK_1_E_PARK)
+       - 固件输出：固件\Task1_Basic1_EPark.hex
+
+  [T2] 02_第二题_基本2_起点视觉识别ABCD\
+       - 赛题：基本要求(2) — S 处驻车，摄像头自主识别白色铁质卡片红字 A/B/C/D，
+               通过屏幕/声音/灯光明确提示（<=15s）
+       - 默认科目：COMP_DEFAULT_TASK_ID = 2 (COMP_TASK_2_RECOGNIZE)
+       - 固件输出：固件\Task2_Basic2_RecogABCD.hex（统一五题架构、上电默认 T2）
+                   固件\Task2_Basic2_DedicatedDiag.hex（专用诊断版：TX/RX/RAW 计数 + ONCE/AUTO）
+       - 配套视觉：OpenMV\main.py
+
+  [T3] 03_第三题_基本3_识别寻路ABCD整车停车\
+       - 赛题：基本要求(3) — S 处按基本(2)完成识别 -> 驶至对应 A/B/C/D 目标区 ->
+               整车越过停止线且不出红色边界自动停车并发声/光提示（<=60s）
+       - 默认科目：COMP_DEFAULT_TASK_ID = 3 (COMP_TASK_3_GOTO_ABCD)
+       - 固件输出：固件\Task3_Basic3_GotoABCD.hex
+       - 配套视觉：OpenMV\main.py
+
+  [T4] 04_第四题_发挥1_拾取运送卸载铁片\
+       - 赛题：发挥部分(1) — S 处识别铁片字母 -> 自动拾起 50x50mm 铁片 ->
+               运送至对应 A/B/C/D 目标区并卸载（铁片整体越过停止线且在红界内）（<=60s）
+       - 默认科目：COMP_DEFAULT_TASK_ID = 4 (COMP_TASK_4_ADV1_DELIVER)
+       - 固件输出：固件\Task4_Adv1_DeliverPlate.hex
+       - 配套视觉：OpenMV\main.py
+
+  [T5] 05_第五题_发挥2_二次识别跨区转运\
+       - 赛题：发挥部分(2) — S 处识别第一张卡片 -> 空车赴第一目标区 ->
+               识别第一目标区内第二张卡片 -> 拾取并转运至不相邻第二目标区并卸载（<=90s）
+       - 默认科目：COMP_DEFAULT_TASK_ID = 5 (COMP_TASK_5_ADV2_TRANSFER)
+       - 固件输出：固件\Task5_Adv2_Transfer2X.hex
+       - 配套视觉：OpenMV\main.py
+
+注：五个分题的主固件均保留 T1~T5 全科目内核（支持红外遥控 1~5 或长按 S1 切题），
+    区别仅在于上电即默认锁定本题，既方便单题高频烧录调试，也支持测评现场一车跑全题。
+
+--------------------------------------------------------------------------------
+三、五题功能复用与同步影响矩阵（修改前必查！）
+--------------------------------------------------------------------------------
+当修改下表任意一行所属的文件或功能时，必须同步至右侧“必须同步的题目”全部目录：
+
+  [1] 底层硬件与系统调度（五题全共用）
+      涉及文件：PWM.c/.h, robot.c/.h, OLED.c/.h, OLED_Font.h, Buzzer.c/.h,
+                LED.c/.h, SignalUI.c/.h, IrRemote.c/.h, Serial.c/.h, Key.c/.h,
+                Timer.c/.h, Delay.c/.h, stm32f10x_it.c/.h, User\main.c
+      涵盖功能：TIM4 电机差速 PWM、PB10/PB11 OLED、PB0 蜂鸣器、PC13 LED、三端统一声光屏、
+                PA8 红外遥控、PA15 S1 按键、TIM2 10ms 调度、USART1 串口日志
+      >>> 必须同步：T1 + T2 + T3 + T4 + T5 + 主工程（全部！）
+
+  [2] 车头八路红外循迹（PA0~PA7）与 PID 巡线内核
+      涉及文件：Irtracking8.c/.h, TrackControl.c/.h
+      涵盖功能：加权质心偏差、中心柔化 PD、低通滤波微分、保边 2-bit 偏置滤波、
+                分叉检测 Track_HasSplitFork()、锐弯判别、丢线保护
+      >>> 必须同步：T1 + T3 + T4 + T5 + 主工程（建议含 T2 保持源码 100% 统一）
+
+  [3] 车尾四路红外（PB14/PB15/PB4/PB5）与倒车循迹/过线检测
+      涉及文件：RearIr4.c/.h
+      涵盖功能：后四路原子采样、T1 过 T_main 入 E 区、T3 整车越停止线闭环、
+                T4/T5 目标区卸载入库闭环、T5 倒车出库与 K-Turn 倒车偏置循迹
+      >>> 必须同步：T1 + T3 + T4 + T5 + 主工程（建议含 T2 保持源码 100% 统一）
+
+  [4] OpenMV 视觉识别 A/B/C/D 与 PB12/PB13 软串口通信
+      涉及文件：Camera.c/.h, OpenMV\main.py, stm32f10x_it.c (TIM1/EXTI13),
+                Competition.c (MST_SCAN_CARD1 / MST_SHOW_CARD1 / MST_ADV2_SCAN_CARD2)
+      涵盖功能：60° 斜装红字特征提取、抗反光缝合与 B/C 隔离、9600 8N1 硬件定时软串口、
+                多帧投票、A/B/C/D 声光屏 1~4 声播报
+      >>> 必须同步：T2 + T3 + T4 + T5 + 主工程（其中 OpenMV\main.py 四题完全一致！）
+
+  [5] 起点 S -> S 弯 -> T_main 判别与防斜压锁直
+      涉及文件：Competition.h/.c (MST_T1_TO_TMAIN / MST_LEG1_TO_TMAIN / MST_LEG1_TMAIN_NUDGE)
+      涵盖功能：双侧跨中 T_main 候选取样、100ms 滚动 OR 锁存、白区自愈校验、软启动
+      >>> 必须同步：T1 + T3 + T4 + T5 + 主工程
+
+  [6] 去程导航：T_main 90° 闭环转向 -> 主干道 -> Y 叉抗扰动验证 + 60° 转向 -> 支路停止线
+      涉及文件：Competition.h/.c (Comp_PlanFromStart, Comp_IsWideYFork,
+                Comp_IsFrontTransverseBar, MST_LEG1_TMAIN_TURN90, MST_SPINE_TO_YFORK,
+                MST_YFORK_NUDGE, MST_YFORK_TURN60, MST_YFORK_BRAKE, MST_BRANCH_TO_STOPBAR)
+      涵盖功能：A/B/C/D 去程规划、抗扰动“宽分叉+后续全白”Y 叉确认-撤销机制、
+                60° 闭环进支路、双侧跨中停止线判别、丢线故障上报
+      >>> 必须同步：T3 + T4 + T5 + 主工程（注意 T5 去程与回程第二段均复用该段状态机！）
+
+  [7] 电磁铁控制（PA12）与铁片拾取 / 目标区断电卸载
+      涉及文件：Electromagnet.c/.h, Competition.h/.c (MST_START_PICK_*, MST_UNLOAD_*,
+                COMP_CARRY_PWM, COMP_MAG_*, COMP_UNLOAD_*, COMP_DROP_SETTLE_TICKS)
+      涵盖功能：上电无毛刺 OFF（五题安全依赖）、错峰吸合、载货降速与转向扭矩、
+                卸载白区自愈校验、350ms 后四路盲区、150ms 后四路滚动锁存、停稳断磁卸载
+      >>> 必须同步：T4 + T5 + 主工程（若改动 Electromagnet_Init 安全初始化，则五题全部同步！）
+
+  [8] 单题专属逻辑（修改时也须同步回主工程与全部分题源码以保统一，重编译本题及受影响题）
+      - T1 专属：MST_T1_STRAIGHT_REAR4 / MST_T1_STRAIGHT_EXTRA / COMP_T1_E_EXTRA_TICKS / VOL+-微调
+      - T2 专属：Task2Test_Run()（专用诊断模式 TX/RX/RAW + ONCE/AUTO）
+      - T3 专属：MST_T3_PARK_CROSS / MST_T3_PARK_EXTRA / COMP_T3_REAR_CLEAR_EXTRA_TICKS
+      - T4 专属：COMP_START_PICK_ADV_TICKS（若 T5 开启 CARRY_FIRST_PLATE=1 亦复用）
+      - T5 专属：Comp_IsNonAdjacentPair / Comp_PlanTransfer / MST_ADV2_SCAN_CARD2 /
+                 MST_ADV2_PICK2_* / MST_ADV2_KTURN_* / MST_ADV2_REV_* / MST_ADV2_CROSS_TMAIN
+
+--------------------------------------------------------------------------------
+四、标准修改与同步操作流程（每次改代码必须按以下 4 步执行）
+--------------------------------------------------------------------------------
+Step 1【查矩阵】：对照本文档“第三节”确认本次改动涉及哪几个题目。
+Step 2【改代码】：
+   - 推荐直接修改主工程 `B题实际比赛工程\`（或先在对应分题文件夹调通后，立刻通过同步脚本
+     回合至主工程）。
+   - 若涉及参数/算法调整，确保不破坏其他共用题目的边界条件（如载货与空车共用转向 PWM、
+     Y 叉对中距离需同时满足 T3/T4/T5 的红墙余量）。
+Step 3【一键同步 + 校验 + 全量重编译】：
+   在 `B题分题调试工程\` 目录下运行同步编译脚本（或人工逐一同步）：
+     - 仅检查 6 处源码一致性：
+       powershell -ExecutionPolicy Bypass -File .\sync_and_build_all.ps1 -CheckOnly
+     - 从主工程同步全部公共源码到 5 个分题并全量编译 6 份 .hex 固件：
+       powershell -ExecutionPolicy Bypass -File .\sync_and_build_all.ps1 -From Master
+     - 若刚在某分题（例如 Task3）改完源码，反向同步回主工程及全部其他分题并重编译：
+       powershell -ExecutionPolicy Bypass -File .\sync_and_build_all.ps1 -From Task3
+Step 4【留记录】：
+   在 `agent工作记录\Antigravity\Antigravity.md`（或其他 AI 对应日志）记录：
+   修改内容、受影响的题目清单、同步校验结果及重新编译出的 .hex 文件路径与 0 Error/0 Warning 状态。
+
+--------------------------------------------------------------------------------
+五、当前实车统一硬件接线基准（五题完全一致，禁止单题私自改脚！）
+--------------------------------------------------------------------------------
+  - 车头八路红外 ：PA0 ~ PA7（黑线低电平 0）
+  - 车尾四路红外 ：PB14(X1) / PB15(X2) / PB4(X3) / PB5(X4)（黑线低电平 0，REAR_IR4_PIN_SCHEME=1）
+  - 0.96 寸 OLED ：PB10(SCL) / PB11(SDA)，供电 3.3V（OLED_PIN_SCHEME_PB10_PB11=1）
+  - OpenMV 软串口：PB12(TX -> OpenMV PB11/RX) / PB13(RX <- OpenMV PB10/TX)，9600 8N1
+                   （OpenMV 5V 必须接 MP1584 稳压 5.0V，严禁接 VCCBAT 7.4~8.4V！）
+  - 5V 电磁铁 MOS：PA12（高电平吸合 / 低电平释放，主电源接 MP1584 5.0V）
+  - 启动按键 S1  ：PA15（短按发车/急停/复位，待机长按 >=0.8s 切题）
+  - 红外遥控接收 ：PA8（TIM3 1us 非阻塞 NEC 解码：PLAY 发车/急停，1~5 切题，0/NEXT 急停）
+  - 有源蜂鸣器   ：PB0（高电平鸣响）
+  - 状态指示灯   ：PC13（低电平点亮）
+  - 四路直流电机 ：PB6 / PB7 / PB8 / PB9（TIM4 20kHz 差速 PWM）
+  - 调试串口 1   ：PA9(TX) / PA10(RX)（CH340C，115200 8N1）
+  - ST-Link 烧录 ：PA13(SWDIO) / PA14(SWCLK)（已禁用 JTAG 保留 SWD）
+================================================================================

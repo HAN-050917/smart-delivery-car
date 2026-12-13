@@ -1,0 +1,32 @@
+# Build & IDE intermediates
+*.o
+*.d
+*.crf
+*.axf
+*.htm
+*.lnp
+*.sct
+*.dep
+*.lst
+*.map
+*.bak
+*.uvguix.*
+Objects/
+Listings/
+build_log.txt
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyc
+
+# 3D printer slicer intermediates
+*.gcode
+*.data
+*.ideaproj
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
